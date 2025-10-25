@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Character Counter — Realtime</title>
+<style>
+  :root {
+    --bg:#0f0f11;
+    --panel:#1f1f23;
+    --muted:#9aa0a6;
+    --card1:#d9b3ff;
+    --card2:#ffb43b;
+    --card3:#ff9a80;
+    --accent:#b289ff;
+    --glass: rgba(255,255,255,0.03);
+    --radius:14px;
+    --pad:18px;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html, body {
+    height:100%;
+    margin:0;
+    background: radial-gradient(circle at 10% 10%, rgba(255,255,255,0.01), transparent 10%), var(--bg);
+    color:#fff;
+    -webkit-font-smoothing:antialiased;
+  }
+  .container { max-width:1100px; margin:36px auto; padding:28px; }
+  h1 { font-size:48px; line-height:1; margin:6px 0 18px; font-weight:700; text-align:center; }
+  .intro { display:block; text-align:center; color:var(--muted); margin-bottom:20px; }
+  .textarea-wrap { background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00)); padding:16px; border-radius:12px; margin-bottom:12px; }
+  textarea {
+    width:100%; min-height:130px; background:rgba(255,255,255,0.02);
+    border:1px solid rgba(255,255,255,0.03); color:#fff; padding:18px;
+    border-radius:10px; font-size:16px; resize:vertical; outline:none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+  .controls {
+    display:flex; gap:18px; align-items:center;
+    margin:12px 4px 26px; flex-wrap:wrap;
+  }
+  .controls label { display:flex; gap:8px; align-items:center; color:var(--muted); font-size:14px; cursor:pointer; }
+  .controls input[type="checkbox"] { width:16px; height:16px; }
+  .limit-input { display:flex; gap:8px; align-items:center; color:var(--muted); }
+  .limit-input input[type="number"] {
+    width:88px; padding:6px 10px; border-radius:8px;
+    border:1px solid rgba(255,255,255,0.04);
+    background:rgba(255,255,255,0.02); color:#fff;
+  }
+  .cards {
+    display:flex; gap:18px; margin-bottom:22px;
+    flex-wrap:wrap; justify-content:center;
+  }
+  .card {
+    flex:1 1 220px; min-width:180px; padding:22px; border-radius:14px;
+    color:#111; display:flex; flex-direction:column;
+    justify-content:center; align-items:flex-start;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+  }
+  .card .num { font-size:44px; font-weight:800; margin-bottom:6px; }
+  .card .label { font-size:14px; color:rgba(0,0,0,0.55); }
+  .card.p1 { background:linear-gradient(135deg, var(--card1), #c39bff); }
+  .card.p2 { background:linear-gradient(135deg, var(--card2), #ff9f2b); }
+  .card.p3 { background:linear-gradient(135deg, var(--card3), #ff7f6b); }
+  .density { margin-top:8px; }
+  .density h3 { margin:12px 0 8px; font-size:18px; }
+  .bars { display:flex; flex-direction:column; gap:10px; }
+  .bar-row { display:flex; gap:12px; align-items:center; }
+  .bar-row .letter { width:26px; text-align:center; font-weight:700; color:var(--muted); }
+  .bar-row .bar {
+    flex:1; height:10px; background:rgba(255,255,255,0.05);
+    border-radius:6px; position:relative; overflow:hidden;
+  }
+  .bar-row .bar > span {
+    position:absolute; left:0; top:0; bottom:0;
+    width:0%; border-radius:6px;
+    background:linear-gradient(90deg,var(--accent), rgba(178,137,255,0.6));
+  }
+  .bar-row .pct { width:74px; text-align:right; color:var(--muted); font-size:13px; }
+  .meta {
+    display:flex; justify-content:space-between; color:var(--muted);
+    margin-top:12px; font-size:13px; flex-wrap:wrap; gap:12px;
+  }
+  .meta .reading { margin-left:auto; }
+  .top-row { display:flex; gap:12px; align-items:center; justify-content:center; margin-bottom:10px; }
+  .logo { display:flex; gap:8px; align-items:center; font-weight:700; }
+  .logo .dot {
+    width:28px; height:28px; border-radius:6px;
+    background:linear-gradient(135deg,var(--accent), #ff7fda);
+    display:inline-block;
+  }
+  @media (max-width:700px) {
+    h1 { font-size:36px; }
+    .card .num { font-size:36px; }
+    .cards { flex-direction:column; align-items:stretch; }
+  }
+  body::after {
+    content:""; position:fixed; inset:0; pointer-events:none;
+    background-image: radial-gradient(rgba(255,255,255,0.005) 0.6px, transparent 0.6px);
+    background-size:14px 14px; opacity:0.9; mix-blend-mode:overlay;
+  }
+</style>
+</head>
+<body>
+  <div class="container" role="main">
+    <div class="top-row">
+      <div class="logo"><span class="dot" aria-hidden="true"></span>Character Counter</div>
+    </div>
+    <h1>Analyze your text<br/>in real-time.</h1>
+    <div class="intro">Start typing below (or paste your text). Metrics update instantly.</div>
+    <div class="textarea-wrap">
+      <textarea id="input" placeholder="Start typing here... (or paste your text)"></textarea>
+    </div>
+    <div class="controls" aria-hidden="false">
+      <label><input type="checkbox" id="excludeSpaces"> Exclude Spaces</label>
+      <label style="display:flex; align-items:center; gap:8px;">
+        <input type="checkbox" id="setLimit"> Set Character Limit
+      </label>
+      <div class="limit-input" id="limitBox" style="display:none;">
+        <label style="color:var(--muted); font-size:13px;">Limit:
+          <input id="limitNumber" type="number" min="1" value="300">
+        </label>
+      </div>
+      <div style="margin-left:auto; color:var(--muted);">
+        Approx. reading time: <span id="reading">0 minute</span>
+      </div>
+    </div>
+    <div class="cards" role="status" aria-live="polite">
+      <div class="card p1">
+        <div class="num" id="charCount">00</div>
+        <div class="label">Total Characters</div>
+      </div>
+      <div class="card p2">
+        <div class="num" id="wordCount">00</div>
+        <div class="label">Word Count</div>
+      </div>
+      <div class="card p3">
+        <div class="num" id="sentenceCount">00</div>
+        <div class="label">Sentence Count</div>
+      </div>
+    </div>
+    <div class="density" aria-label="Letter density">
+      <h3>Letter Density</h3>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div class="meta">
+      <div class="muted">Tip: Toggle "Exclude Spaces" to count only letters & punctuation.</div>
+      <div class="reading">Reading speed: ~200 wpm</div>
+    </div>
+  </div>
+<script>
+  const input = document.getElementById('input');
+  const charCountEl = document.getElementById('charCount');
+  const wordCountEl = document.getElementById('wordCount');
+  const sentenceCountEl = document.getElementById('sentenceCount');
+  const readingEl = document.getElementById('reading');
+  const excludeSpacesCheckbox = document.getElementById('excludeSpaces');
+  const setLimitCheckbox = document.getElementById('setLimit');
+  const limitBox = document.getElementById('limitBox');
+  const limitNumber = document.getElementById('limitNumber');
+  const barsContainer = document.getElementById('bars');
+
+  function letterFrequencies(text) {
+    const freqs = {};
+    for (let i = 0; i < 26; i++) {
+      freqs[String.fromCharCode(65 + i)] = 0;
+    }
+    for (const ch of text.toUpperCase()) {
+      if (ch >= 'A' && ch <= 'Z') {
+        freqs[ch] = (freqs[ch] || 0) + 1;
+      }
+    }
+    return freqs;
+  }
+
+  function formatNumber(n) {
+    return n.toString().padStart(2, '0');
+  }
+
+  function computeCounts() {
+    const raw = input.value || '';
+    const excludeSpaces = excludeSpacesCheckbox.checked;
+    const effectiveText = excludeSpaces ? raw.replace(/\s+/g, '') : raw;
+
+    const charCount = effectiveText.length;
+    const words = raw.trim().length ? raw.trim().split(/\s+/).filter(Boolean) : [];
+    const wordCount = words.length;
+    const sentenceParts = raw.split(/[.!?]+/).map(s => s.trim()).filter(Boolean);
+    const sentenceCount = sentenceParts.length;
+
+    const minutes = Math.max(0, Math.round((wordCount / 200) * 10) / 10);
+    const readingText = (wordCount === 0)
+      ? '0 minute'
+      : (minutes < 1 ? '<1 minute' : (minutes + ' minute' + (minutes > 1 ? 's' : '')));
+
+    const freqs = letterFrequencies(raw);
+    const totalLetters = Object.values(freqs).reduce((a, b) => a + b, 0);
+    const top = Object.entries(freqs).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+    charCountEl.textContent = formatNumber(charCount);
+    wordCountEl.textContent = formatNumber(wordCount);
+    sentenceCountEl.textContent = formatNumber(sentenceCount);
+    readingEl.textContent = readingText;
+
+    barsContainer.innerHTML = '';
+    if (totalLetters === 0) {
+      const p = document.createElement('div');
+      p.style.color = 'var(--muted)';
+      p.textContent = 'No characters found. Start typing to see letter density.';
+      barsContainer.appendChild(p);
+      return;
+    }
+
+    const maxCount = Math.max(...top.map(t => t[1]), 1);
+    top.forEach(([letter, count]) => {
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      const l = document.createElement('div');
+      l.className = 'letter';
+      l.textContent = letter;
+
+      const barWrap = document.createElement('div');
+      barWrap.className = 'bar';
+      const barInner = document.createElement('span');
+      const pct = (count / totalLetters) * 100;
+      const widthPct = Math.round((count / maxCount) * 100);
+      barInner.style.width = widthPct + '%';
+      barWrap.appendChild(barInner);
+
+      const pctEl = document.createElement('div');
+      pctEl.className = 'pct';
+      pctEl.textContent = `${count} (${pct.toFixed(2)}%)`;
+
+      row.appendChild(l);
+      row.appendChild(barWrap);
+      row.appendChild(pctEl);
+      barsContainer.appendChild(row);
+    });
+  }
+
+  input.addEventListener('input', () => {
+    computeCounts();
+    enforceLimitIfNeeded();
+  });
+
+  excludeSpacesCheckbox.addEventListener('change', computeCounts);
+  setLimitCheckbox.addEventListener('change', () => {
+    limitBox.style.display = setLimitCheckbox.checked ? 'flex' : 'none';
+    enforceLimitIfNeeded();
+  });
+  limitNumber.addEventListener('input', enforceLimitIfNeeded);
+
+  function enforceLimitIfNeeded() {
+    if (!setLimitCheckbox.checked) {
+      input.removeAttribute('maxlength');
+      return;
+    }
+    const limit = parseInt(limitNumber.value, 10);
+    if (!limit || limit < 1) {
+      input.removeAttribute('maxlength');
+      return;
+    }
+    input.maxLength = limit;
+    if (input.value.length > limit) {
+      input.value = input.value.slice(0, limit);
+      computeCounts();
+    }
+  }
+
+  (function initSample() {
+    const sample = "Design is the silent ambassador of your brand. Simplicity is key to effective communication, creating clarity in every interaction. A great design transforms complex ideas into elegant solutions, making them easy to understand. It blends aesthetics and functionality seamlessly.";
+    input.value = sample;
+    computeCounts();
+  })();
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+      e.preventDefault();
+      input.value = '';
+      computeCounts();
+    }
+  });
+</script>
+</body>
+</html>
